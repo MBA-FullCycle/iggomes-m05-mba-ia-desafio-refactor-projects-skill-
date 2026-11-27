@@ -1,34 +1,43 @@
+"""Ponto de entrada: composição da aplicação (create_app) e execução do servidor."""
+import logging
+
 from flask import Flask
 from flask_cors import CORS
+
+import models  # noqa: F401  (registra os models antes de criar as tabelas)
+from config.settings import Settings
 from database import db
+from errors.handlers import register_error_handlers
+from routes.category_routes import category_bp
+from routes.report_routes import report_bp
+from routes.system_routes import system_bp
 from routes.task_routes import task_bp
 from routes.user_routes import user_bp
-from routes.report_routes import report_bp
-import os, sys, json, datetime
 
-app = Flask(__name__)
+BLUEPRINTS = (system_bp, task_bp, user_bp, category_bp, report_bp)
 
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///tasks.db'
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-app.config['SECRET_KEY'] = 'super-secret-key-123'
 
-CORS(app)
-db.init_app(app)
+def create_app(settings=Settings):
+    logging.basicConfig(level=logging.DEBUG if settings.DEBUG else logging.INFO)
 
-app.register_blueprint(task_bp)
-app.register_blueprint(user_bp)
-app.register_blueprint(report_bp)
+    app = Flask(__name__)
+    app.config["SECRET_KEY"] = settings.SECRET_KEY
+    app.config["SQLALCHEMY_DATABASE_URI"] = settings.SQLALCHEMY_DATABASE_URI
+    app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = settings.SQLALCHEMY_TRACK_MODIFICATIONS
 
-@app.route('/health')
-def health():
-    return {'status': 'ok', 'timestamp': str(datetime.datetime.now())}
+    CORS(app)
+    db.init_app(app)
+    for blueprint in BLUEPRINTS:
+        app.register_blueprint(blueprint)
+    register_error_handlers(app)
 
-@app.route('/')
-def index():
-    return {'message': 'Task Manager API', 'version': '1.0'}
+    with app.app_context():
+        db.create_all()
+    return app
 
-with app.app_context():
-    db.create_all()
 
-if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5000)
+# Mantido no nível do módulo para `flask --app app run` e para o seed.py.
+app = create_app()
+
+if __name__ == "__main__":
+    app.run(host=Settings.HOST, port=Settings.PORT, debug=Settings.DEBUG)
