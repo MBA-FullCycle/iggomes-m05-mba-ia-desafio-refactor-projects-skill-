@@ -67,14 +67,14 @@
 
   Verificar que as contagens batem com `reports/` e que cada item do checklist tem evidência.
 - [x] 4.5 Escrever a seção "Como Executar" do `README.md`: pré-requisitos, comando da Skill em cada projeto, variáveis de ambiente (D9) e como validar. Verificar executando os comandos documentados e obtendo o boot dos três projetos.
-- [ ] 4.6 Fazer commit do código refatorado de cada projeto, com os relatórios, quando o usuário autorizar. Verificar com `git log` que há um commit por projeto e `git status` limpo nos projetos.
+- [x] 4.6 Fazer commit do código refatorado de cada projeto, com os relatórios, quando o usuário autorizar. Verificar com `git log` que há um commit por projeto e `git status` limpo nos projetos.
 
 ## 5. Verificação integrada
 
-- [ ] 5.1 Comparar as três cópias da Skill com `diff -r`. Verificar que não há diferenças e que cada pasta contém o `SKILL.md` e os seis arquivos de referência.
-- [ ] 5.2 Executar o roteiro independente uma última vez nos três projetos refatorados, a partir de ambientes recriados. Verificar 44/44 endpoints coerentes com a linha de base ou com mudanças declaradas.
-- [ ] 5.3 Conferir os critérios de aceite do enunciado nos três projetos: stack detectada, pelo menos 5 achados, pelo menos 1 CRITICAL ou HIGH e aplicação funcionando. Verificar marcando o checklist com o link para a evidência de cada item.
-- [ ] 5.4 Rodar `openspec validate add-refactor-arch-skill --strict`. Verificar que a mudança continua válida depois das atualizações feitas no design durante a implementação.
+- [x] 5.1 Comparar as três cópias da Skill com `diff -r`. Verificar que não há diferenças e que cada pasta contém o `SKILL.md` e os seis arquivos de referência.
+- [x] 5.2 Executar o roteiro independente uma última vez nos três projetos refatorados, a partir de ambientes recriados. Verificar 44/44 endpoints coerentes com a linha de base ou com mudanças declaradas.
+- [x] 5.3 Conferir os critérios de aceite do enunciado nos três projetos: stack detectada, pelo menos 5 achados, pelo menos 1 CRITICAL ou HIGH e aplicação funcionando. Verificar marcando o checklist com o link para a evidência de cada item.
+- [x] 5.4 Rodar `openspec validate add-refactor-arch-skill --strict`. Verificar que a mudança continua válida depois das atualizações feitas no design durante a implementação.
 
 ## Workflow follow-up
 
