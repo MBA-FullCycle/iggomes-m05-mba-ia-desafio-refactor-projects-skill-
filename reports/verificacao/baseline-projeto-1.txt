@@ -1,0 +1,21 @@
+{"ep": "GET /", "shape": {"endpoints": {"health": "str", "login": "str", "pedidos": "str", "produtos": "str", "relatorios": "str", "usuarios": "str"}, "mensagem": "str", "versao": "str"}, "status": 200}
+{"ep": "GET /health", "shape": {"ambiente": "str", "counts": {"pedidos": "int", "produtos": "int", "usuarios": "int"}, "database": "str", "db_path": "str", "debug": "bool", "secret_key": "str", "status": "str", "versao": "str"}, "status": 200}
+{"ep": "GET /produtos", "shape": {"dados": [{"ativo": "int", "categoria": "str", "criado_em": "str", "descricao": "str", "estoque": "int", "id": "int", "nome": "str", "preco": "float"}], "sucesso": "bool"}, "status": 200}
+{"ep": "GET /produtos/1", "shape": {"dados": {"ativo": "int", "categoria": "str", "criado_em": "str", "descricao": "str", "estoque": "int", "id": "int", "nome": "str", "preco": "float"}, "sucesso": "bool"}, "status": 200}
+{"ep": "GET /produtos/busca", "shape": {"dados": [{"ativo": "int", "categoria": "str", "criado_em": "str", "descricao": "str", "estoque": "int", "id": "int", "nome": "str", "preco": "float"}], "sucesso": "bool", "total": "int"}, "status": 200}
+{"ep": "POST /produtos", "shape": {"erro": "str"}, "status": 400}
+{"ep": "PUT /produtos/1", "shape": {"mensagem": "str", "sucesso": "bool"}, "status": 200}
+{"ep": "GET /usuarios", "shape": {"dados": [{"criado_em": "str", "email": "str", "id": "int", "nome": "str", "senha": "str", "tipo": "str"}], "sucesso": "bool"}, "status": 200}
+{"ep": "GET /usuarios/1", "shape": {"dados": {"criado_em": "str", "email": "str", "id": "int", "nome": "str", "senha": "str", "tipo": "str"}, "sucesso": "bool"}, "status": 200}
+{"ep": "POST /usuarios", "shape": {"dados": {"id": "int"}, "sucesso": "bool"}, "status": 201}
+{"ep": "POST /login", "shape": {"dados": {"email": "str", "id": "int", "nome": "str", "tipo": "str"}, "mensagem": "str", "sucesso": "bool"}, "status": 200}
+{"ep": "POST /pedidos", "shape": {"dados": {"pedido_id": "int", "total": "float"}, "mensagem": "str", "sucesso": "bool"}, "status": 201}
+{"ep": "GET /pedidos", "shape": {"dados": [{"criado_em": "str", "id": "int", "itens": [{"preco_unitario": "float", "produto_id": "int", "produto_nome": "str", "quantidade": "int"}], "status": "str", "total": "float", "usuario_id": "int"}], "sucesso": "bool"}, "status": 200}
+{"ep": "GET /pedidos/usuario/1", "shape": {"dados": [{"criado_em": "str", "id": "int", "itens": [{"preco_unitario": "float", "produto_id": "int", "produto_nome": "str", "quantidade": "int"}], "status": "str", "total": "float", "usuario_id": "int"}], "sucesso": "bool"}, "status": 200}
+{"ep": "PUT /pedidos/1/status", "shape": {"mensagem": "str", "sucesso": "bool"}, "status": 200}
+{"ep": "GET /relatorios/vendas", "shape": {"dados": {"desconto_aplicavel": "int", "faturamento_bruto": "float", "faturamento_liquido": "float", "pedidos_aprovados": "int", "pedidos_cancelados": "int", "pedidos_pendentes": "int", "ticket_medio": "float", "total_pedidos": "int"}, "sucesso": "bool"}, "status": 200}
+{"ep": "POST /pedidos invalid", "shape": {"erro": "str"}, "status": 400}
+{"ep": "GET /produtos/9999", "shape": {"erro": "str", "sucesso": "bool"}, "status": 404}
+{"ep": "DELETE /produtos/2", "shape": {"mensagem": "str", "sucesso": "bool"}, "status": 200}
+{"ep": "POST /admin/query", "shape": {"dados": [{"x": "int"}], "sucesso": "bool"}, "status": 200}
+{"ep": "POST /admin/reset-db", "shape": {"mensagem": "str", "sucesso": "bool"}, "status": 200}
