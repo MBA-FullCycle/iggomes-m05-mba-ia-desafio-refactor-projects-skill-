@@ -1,3 +1,4 @@
-LMS API rodando na porta 3120
-Processando pagamento do cartão ****4444
-Processando pagamento do cartão ****4444
+Frankenstein LMS rodando na porta 3311...
+Processando pagamento com cartão ****4444
+Processando pagamento com cartão ****4444
+Processando pagamento com cartão ****4444

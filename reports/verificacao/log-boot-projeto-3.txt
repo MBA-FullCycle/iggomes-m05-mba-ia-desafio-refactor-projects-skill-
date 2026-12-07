@@ -2,39 +2,43 @@
  * Debug mode: off
 INFO:werkzeug:WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
  * Running on all addresses (0.0.0.0)
- * Running on http://127.0.0.1:5122
- * Running on http://192.168.0.9:5122
+ * Running on http://127.0.0.1:5313
 INFO:werkzeug:Press CTRL+C to quit
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "GET / HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "GET /health HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "GET /users HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "GET /users/1 HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:54] "GET / HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:54] "POST /login HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:54] "GET / HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:54] "GET /health HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:54] "GET /users HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:54] "GET /users/1 HTTP/1.1" 200 -
 INFO:controllers.user_controller:Usuário criado: id=4
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "POST /users HTTP/1.1" 201 -
-INFO:controllers.user_controller:Usuário atualizado: id=1
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "PUT /users/1 HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "GET /users/1/tasks HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "POST /login HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "GET /categories HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:54] "POST /users HTTP/1.1" 201 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:54] "POST /users HTTP/1.1" 403 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:54] "PUT /users/1 HTTP/1.1" 401 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:54] "PUT /users/1 HTTP/1.1" 401 -
+INFO:controllers.user_controller:Usuário atualizado: id=1 por id=1
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:54] "PUT /users/1 HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:54] "GET /users/1/tasks HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:55] "POST /login HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:55] "GET /categories HTTP/1.1" 200 -
 INFO:controllers.category_controller:Categoria criada: id=5
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "POST /categories HTTP/1.1" 201 -
-INFO:controllers.category_controller:Categoria atualizada: id=1
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "PUT /categories/1 HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "GET /tasks HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "GET /tasks/1 HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:55] "POST /categories HTTP/1.1" 201 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:55] "PUT /categories/1 HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:55] "GET /tasks HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:55] "GET /tasks/1 HTTP/1.1" 200 -
 INFO:controllers.task_controller:Task criada: id=11
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "POST /tasks HTTP/1.1" 201 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:55] "POST /tasks HTTP/1.1" 201 -
 INFO:controllers.task_controller:Task atualizada: id=1
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "PUT /tasks/1 HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "GET /tasks/search?q=a HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "GET /tasks/stats HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "GET /reports/summary HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "GET /reports/user/1 HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "POST /tasks HTTP/1.1" 400 -
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "GET /tasks/9999 HTTP/1.1" 404 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:55] "PUT /tasks/1 HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:55] "GET /tasks/search?q=a HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:55] "GET /tasks/stats HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:55] "GET /reports/summary HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:55] "GET /reports/user/1 HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:55] "POST /tasks HTTP/1.1" 400 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:55] "GET /tasks/9999 HTTP/1.1" 404 -
 INFO:controllers.task_controller:Task deletada: id=2
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "DELETE /tasks/2 HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:55] "DELETE /tasks/2 HTTP/1.1" 200 -
 INFO:controllers.category_controller:Categoria deletada: id=2
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "DELETE /categories/2 HTTP/1.1" 200 -
-INFO:controllers.user_controller:Usuário deletado com suas tasks: id=2
-INFO:werkzeug:127.0.0.1 - - [27/Nov/2026 05:00:09] "DELETE /users/2 HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:55] "DELETE /categories/2 HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:55] "DELETE /users/3 HTTP/1.1" 401 -
+INFO:controllers.user_controller:Usuário deletado: id=2 por id=1
+INFO:werkzeug:127.0.0.1 - - [04/Dec/2026 05:10:55] "DELETE /users/2 HTTP/1.1" 200 -
