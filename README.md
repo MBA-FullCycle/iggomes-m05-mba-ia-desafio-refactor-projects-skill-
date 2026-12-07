@@ -1124,8 +1124,6 @@ Os três projetos compartilham algumas categorias de problema: segredos hardcode
 
 ## Construção da Skill
 
-A Skill foi especificada com OpenSpec antes de ser escrita. A proposta, as especificações (5 capacidades, 37 requisitos) e o design estão em `openspec/changes/add-refactor-arch-skill/`.
-
 ### Estrutura
 
 ```
