@@ -1,8 +1,6 @@
-"""Instância do ORM e utilidades de persistência compartilhadas pelos models."""
 from datetime import datetime, timezone
 
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy.exc import SQLAlchemyError
 
 db = SQLAlchemy()
 
@@ -12,39 +10,17 @@ def utc_now():
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-def commit_session():
-    """Confirma a transação atual; em caso de erro desfaz tudo e propaga a exceção."""
+def commit():
+    """Confirma a transação da sessão; em falha desfaz tudo e propaga o erro ao handler central."""
     try:
         db.session.commit()
-    except SQLAlchemyError:
+    except Exception:
         db.session.rollback()
         raise
 
 
-class PersistenceMixin:
-    """Operações de persistência comuns aos models."""
-
-    @classmethod
-    def get_by_id(cls, entity_id):
-        return db.session.get(cls, entity_id)
-
-    @classmethod
-    def list_all(cls):
-        return db.session.scalars(db.select(cls).order_by(cls.id)).all()
-
-    @classmethod
-    def count_all(cls):
-        return db.session.scalar(db.select(db.func.count()).select_from(cls))
-
-    def save(self):
-        db.session.add(self)
-        commit_session()
-        return self
-
-    def mark_for_deletion(self):
-        """Inclui a exclusão na transação atual, sem confirmar."""
-        db.session.delete(self)
-
-    def delete(self):
-        self.mark_for_deletion()
-        commit_session()
+def init_db(app):
+    db.init_app(app)
+    with app.app_context():
+        import models  # noqa: F401  registra os models antes de criar as tabelas
+        db.create_all()

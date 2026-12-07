@@ -1,13 +1,11 @@
-"""Exceções de domínio e handler central que as converte em respostas JSON."""
+"""Exceções de domínio e handler central de erros."""
 import logging
 
 from flask import jsonify
 from werkzeug.exceptions import HTTPException
 
 logger = logging.getLogger(__name__)
-
-ERROR_KEY = "error"  # mesma chave que o projeto já usava nas respostas de erro
-GENERIC_ERROR_MESSAGE = "Erro interno"
+ERROR_KEY = "error"  # mesma chave que o projeto já usava
 
 
 class AppError(Exception):
@@ -40,14 +38,14 @@ class ConflictError(AppError):
 
 def register_error_handlers(app):
     @app.errorhandler(AppError)
-    def handle_app_error(error):
+    def _app_error(error):
         return jsonify({ERROR_KEY: error.message}), error.status
 
     @app.errorhandler(HTTPException)
-    def handle_http_error(error):
+    def _http_error(error):
         return jsonify({ERROR_KEY: error.description}), error.code
 
     @app.errorhandler(Exception)
-    def handle_unexpected_error(_error):
+    def _unexpected(error):
         logger.exception("Erro inesperado")
-        return jsonify({ERROR_KEY: GENERIC_ERROR_MESSAGE}), 500
+        return jsonify({ERROR_KEY: "Erro interno do servidor"}), 500
