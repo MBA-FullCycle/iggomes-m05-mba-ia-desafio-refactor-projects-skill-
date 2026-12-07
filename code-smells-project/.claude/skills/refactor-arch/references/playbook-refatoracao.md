@@ -5,8 +5,8 @@ Cada padrão diz qual anti-pattern do [catálogo](catalogo-anti-patterns.md) cor
 ## Regras que valem para todos os padrões
 
 1. **Contrato HTTP:** mesmos métodos, caminhos, status e nomes de campo para requisições válidas. As exceções são as de segurança listadas nas guidelines (seção 7), todas declaradas no resumo. Ao unificar validações duplicadas (criação e atualização, por exemplo), mantenha em cada rota **as mesmas regras que ela já aplicava**: se a atualização original não checava um campo que a criação checava, a função única recebe um parâmetro para preservar essa diferença. Endurecer a validação muda status de respostas e é mudança de contrato.
-2. **Sem autenticação nova.** Se a correção exige autenticação, o achado fica "Não corrigido — requer autenticação, fora do escopo".
-3. **Sem dependência externa nova.** Use a biblioteca padrão ou o que o framework já instala (por exemplo `werkzeug.security` vem com o Flask; `crypto` vem com o Node).
+2. **Todo CRITICAL é corrigido.** Nenhum achado CRITICAL fica como "Não corrigido" ou "fora do escopo". Quando a correção depende de identidade, aplique a autenticação mínima do PT-08 e do PT-19 só nas rotas apontadas pelo achado. Não crie cadastro novo, sessão por cookie, OAuth nem tela de login. Achados HIGH, MEDIUM e LOW podem ficar sem correção, sempre com o motivo.
+3. **Sem dependência externa nova.** Use a biblioteca padrão ou o que o framework já instala (por exemplo `werkzeug.security` e `itsdangerous` vêm com o Flask; `crypto` vem com o Node).
 4. **Mesmo comando de execução.** O que o README manda rodar continua funcionando.
 5. **Confira depois de aplicar.** Rode de novo o `grep` do sinal de detecção do anti-pattern: o sinal não deve aparecer mais. A validação da Fase 3 confirma o comportamento.
 
@@ -17,7 +17,7 @@ Cada padrão diz qual anti-pattern do [catálogo](catalogo-anti-patterns.md) cor
 3. PT-05 (composição e conexão)
 4. PT-03 (dividir por camada)
 5. PT-04 (rotas finas)
-6. Segurança: PT-02, PT-07, PT-08 e PT-09
+6. Segurança: PT-02, PT-07, PT-09, PT-19 e PT-08 (o PT-08 usa o hash do PT-09 e o token do PT-19)
 7. Os demais padrões
 8. PT-18 (remover código morto) por último
 
@@ -32,7 +32,7 @@ Cada padrão diz qual anti-pattern do [catálogo](catalogo-anti-patterns.md) cor
 | PT-05 Raiz de composição e injeção de dependências | AP-03, AP-08, AP-09 |
 | PT-06 Tratamento de erros centralizado | AP-13 |
 | PT-07 Remover dados sensíveis de respostas e logs | AP-04, AP-17 |
-| PT-08 Bloquear operação perigosa sem criar autenticação | AP-05 |
+| PT-08 Proteger operação perigosa | AP-05 |
 | PT-09 Hash de senha com salt | AP-06 |
 | PT-10 Transação para operações de várias etapas | AP-10 |
 | PT-11 Eliminar consultas N+1 | AP-11 |
@@ -43,6 +43,7 @@ Cada padrão diz qual anti-pattern do [catálogo](catalogo-anti-patterns.md) cor
 | PT-16 Logging no lugar de print/console.log | AP-17 |
 | PT-17 Renomear identificadores internos | AP-20 |
 | PT-18 Remover código morto | AP-21 |
+| PT-19 Token assinado e verificado | AP-05 |
 
 ---
 
@@ -362,6 +363,10 @@ class ValidationError(AppError):
     status = 400
 
 
+class UnauthorizedError(AppError):   # credencial ausente ou inválida (PT-08, PT-19)
+    status = 401
+
+
 class ForbiddenError(AppError):
     status = 403
 
@@ -400,6 +405,7 @@ def obter(id):
 // src/errors/index.js
 class AppError extends Error { constructor(message, status) { super(message); this.status = status; } }
 class ValidationError extends AppError { constructor(m) { super(m, 400); } }
+class UnauthorizedError extends AppError { constructor(m) { super(m, 401); } }
 class ForbiddenError extends AppError { constructor(m) { super(m, 403); } }
 class NotFoundError extends AppError { constructor(m) { super(m, 404); } }
 
@@ -412,7 +418,7 @@ function errorHandler(err, req, res, next) {
   return res.status(500).json({ error: "Erro interno do servidor" });
 }
 
-module.exports = { AppError, ValidationError, ForbiddenError, NotFoundError, asyncHandler, errorHandler };
+module.exports = { AppError, ValidationError, UnauthorizedError, ForbiddenError, NotFoundError, asyncHandler, errorHandler };
 ```
 
 ---
@@ -451,11 +457,23 @@ console.info(`Cobrança iniciada para o cartão ****${String(cartao).slice(-4)}`
 
 ---
 
-## PT-08 — Bloquear operação perigosa sem criar autenticação
+## PT-08 — Proteger operação perigosa
 
-**Corrige:** AP-05. **Como:** a rota continua existindo e passa a responder **403** no formato de erro do projeto, sem executar a operação. Campos de privilégio recebidos em endpoint público ficam restritos ao valor padrão. Declare cada bloqueio no resumo.
+**Corrige:** AP-05. **Como:** todo achado AP-05 termina **corrigido**. Para cada operação apontada, use a primeira linha da tabela que resolve o caso. A rota continua existindo, com o mesmo método e caminho, e responde no formato de erro do projeto. Declare cada novo status no resumo.
 
-Não crie login, token nem middleware de autenticação. Quando a única correção possível é autenticar (por exemplo, exclusão de registros sem verificação de identidade), mantenha o comportamento e marque o achado como "Não corrigido — requer autenticação, fora do escopo".
+| Caso | Correção | Nova resposta |
+|---|---|---|
+| Executa SQL ou código recebido, ou faz reset ou exclusão em massa: não existe uso legítimo por HTTP | Bloquear: a rota não executa a operação. | 403 |
+| Campo de privilégio (papel, `is_admin`) recebido em endpoint público de criação | Aceitar só o valor padrão. | 403 para outro valor |
+| O cliente já envia uma credencial que ninguém confere (por exemplo, a senha no corpo de uma operação sobre conta existente) | Conferir a credencial com o hash (PT-09) antes de agir. | 401 se não conferir |
+| Token de login previsível ou sem assinatura | Emitir token assinado com prazo e verificá-lo (PT-19). | o valor do token muda; o nome do campo, não |
+| Operação legítima que exige identidade (rota administrativa, alteração ou exclusão de conta de outra pessoa, troca de papel ou de status) e o projeto **tem login** | Exigir o token do PT-19 no header `Authorization: Bearer <token>`: papel administrativo para operação administrativa ou de privilégio; o próprio usuário ou um administrador para operação sobre uma conta. | 401 sem token ou com token inválido; 403 sem permissão |
+| Mesmo caso e o projeto **não tem login** | Exigir a chave de administração lida do ambiente (`ADMIN_API_KEY`) no header `Authorization: Bearer <chave>`, comparada em tempo constante. Sem a variável configurada, a rota fica desabilitada. | 401 sem chave ou com chave errada; 403 sem a variável |
+
+Limites:
+- Proteja só as rotas apontadas pelos achados; as demais continuam públicas como antes.
+- A verificação fica num controller de autenticação (`auth_controller`). A rota lê o header e passa o valor ao controller antes de chamar o caso de uso, e o controller levanta `UnauthorizedError` (401) ou `ForbiddenError` (403).
+- Nunca registre token, chave ou senha em log (PT-07).
 
 **Antes:**
 ```python
@@ -482,6 +500,67 @@ def criar_membro(dados):
     if papel != PAPEL_PADRAO:
         raise ForbiddenError("Não é permitido atribuir este papel")
     return membro_model.criar(nome=dados["nome"], papel=papel)
+```
+
+**Credencial enviada e não conferida (antes):** a reserva em nome de um e-mail que já existe ignora a senha recebida.
+```js
+const membro = await membroModel.buscarPorEmail(email);
+const membroId = membro ? membro.id : await membroModel.criar({ nome, email, senhaHash: await hashSenha(senha) });
+```
+
+**Depois:**
+```js
+const SENHA_INVALIDA = "Credenciais inválidas";
+
+async function obterOuCriarMembro({ nome, email, senha }) {
+  const membro = await membroModel.buscarPorEmail(email);          // devolve também o hash
+  if (membro) {
+    if (!senha || !(await verificarSenha(senha, membro.senhaHash))) throw new UnauthorizedError(SENHA_INVALIDA);
+    return membro.id;
+  }
+  if (!senha) throw new ValidationError("Senha é obrigatória");
+  return membroModel.criar({ nome, email, senhaHash: await hashSenha(senha) });
+}
+```
+
+**Rota administrativa num projeto sem login (antes):**
+```js
+router.delete("/api/membros/:id", asyncHandler(async (req, res) => {
+  await membroController.excluir(req.params.id);
+  res.send("Membro excluído");
+}));
+```
+
+**Depois:**
+```js
+// src/config/index.js: sem valor padrão; ausente, as rotas administrativas ficam desabilitadas
+const config = { adminApiKey: process.env.ADMIN_API_KEY || null };
+
+// src/controllers/auth.controller.js
+const crypto = require("crypto");
+const { UnauthorizedError, ForbiddenError } = require("../errors");
+
+const resumo = (valor) => crypto.createHash("sha256").update(String(valor)).digest();
+
+function createAuthController({ adminApiKey }) {
+  return {
+    exigirAdmin(cabecalho) {
+      if (!adminApiKey) throw new ForbiddenError("Operação desabilitada: ADMIN_API_KEY não configurada");
+      const recebida = (cabecalho || "").replace(/^Bearer\s+/i, "");
+      // resumo de tamanho fixo antes do timingSafeEqual, que exige buffers do mesmo tamanho
+      if (!recebida || !crypto.timingSafeEqual(resumo(recebida), resumo(adminApiKey))) {
+        throw new UnauthorizedError("Credencial inválida");
+      }
+    },
+  };
+}
+
+// src/views/membro.routes.js
+router.delete("/api/membros/:id", asyncHandler(async (req, res) => {
+  authController.exigirAdmin(req.get("Authorization"));
+  await membroController.excluir(req.params.id);
+  res.send("Membro excluído");
+}));
 ```
 
 ---
@@ -863,3 +942,112 @@ def formatar_legado(x):            # nenhuma chamada no projeto
 ```python
 import datetime
 ```
+
+---
+
+## PT-19 — Token assinado e verificado
+
+**Corrige:** AP-05 (token previsível) e dá ao PT-08 a identidade de quem chama. **Como:** o login continua no mesmo endpoint e devolve o token no **mesmo campo**. Muda só o valor: em vez de um marcador previsível, passa a ser um token assinado com a chave secreta da aplicação e com prazo de validade.
+- **Flask:** use `itsdangerous.URLSafeTimedSerializer`, que vem com o Flask. Não acrescente nada ao manifesto.
+- **Node:** use HMAC-SHA256 do `crypto`.
+- **Verificação:** só nas rotas apontadas pelo PT-08. O token chega no header `Authorization: Bearer <token>`. Token ausente, adulterado ou expirado → 401; usuário inexistente ou inativo → 401; sem o papel exigido → 403.
+- **Chave:** a mesma `SECRET_KEY` da configuração (PT-01). Sem a variável, ela é gerada no boot e os tokens deixam de valer quando o processo reinicia; registre isso na tabela de configuração do resumo.
+
+**Antes:**
+```python
+return {"membro": membro.to_dict(), "token": "token-" + str(membro.id)}
+```
+
+**Depois (Python):**
+```python
+# controllers/auth_controller.py
+from itsdangerous import BadSignature, URLSafeTimedSerializer
+
+from config.settings import Settings
+from errors.handlers import ForbiddenError, UnauthorizedError
+from models.membro import Membro
+
+TOKEN_SALT = "token-de-acesso"
+TOKEN_VALIDADE_SEGUNDOS = 8 * 60 * 60
+PAPEL_ADMIN = "admin"
+TOKEN_INVALIDO = "Token ausente ou inválido"
+
+
+def _serializer():
+    return URLSafeTimedSerializer(Settings.SECRET_KEY, salt=TOKEN_SALT)
+
+
+def emitir_token(membro):
+    return _serializer().dumps({"id": membro.id})
+
+
+def autenticar(cabecalho, papel=None):
+    """Devolve o membro dono do token; levanta 401/403 conforme o caso."""
+    tipo, _, token = (cabecalho or "").partition(" ")
+    if tipo.lower() != "bearer" or not token:
+        raise UnauthorizedError(TOKEN_INVALIDO)
+    try:
+        dados = _serializer().loads(token, max_age=TOKEN_VALIDADE_SEGUNDOS)
+    except BadSignature:                      # inclui SignatureExpired
+        raise UnauthorizedError(TOKEN_INVALIDO)
+    membro = Membro.obter(dados.get("id"))
+    if membro is None or not membro.ativo:
+        raise UnauthorizedError(TOKEN_INVALIDO)
+    if papel and membro.papel != papel:
+        raise ForbiddenError("Permissão insuficiente")
+    return membro
+
+
+def autorizar_conta(cabecalho, membro_id):
+    """O próprio membro ou um administrador."""
+    membro = autenticar(cabecalho)
+    if membro.id != membro_id and membro.papel != PAPEL_ADMIN:
+        raise ForbiddenError("Permissão insuficiente")
+    return membro
+
+
+# controllers/membro_controller.py (login)
+return {"membro": membro.to_dict(), "token": auth_controller.emitir_token(membro)}
+
+
+# views/membro_routes.py
+@bp.route("/membros/<int:membro_id>", methods=["PUT"])
+def atualizar_membro(membro_id):
+    autor = auth_controller.autorizar_conta(request.headers.get("Authorization"), membro_id)
+    return jsonify(membro_controller.atualizar(membro_id, request.get_json(silent=True), autor)), 200
+```
+
+No controller, troca de papel ou de status exige `autor.papel == PAPEL_ADMIN` (senão `ForbiddenError`), mesmo quando o autor altera a própria conta.
+
+**Depois (JavaScript):**
+```js
+// src/controllers/auth.controller.js
+const crypto = require("crypto");
+const { UnauthorizedError } = require("../errors");
+
+const TOKEN_VALIDADE_SEGUNDOS = 8 * 60 * 60;
+const TOKEN_INVALIDO = "Token ausente ou inválido";
+
+const assinar = (dados, segredo) => crypto.createHmac("sha256", segredo).update(dados).digest("base64url");
+
+function emitirToken(membroId, segredo) {
+  const exp = Math.floor(Date.now() / 1000) + TOKEN_VALIDADE_SEGUNDOS;
+  const payload = Buffer.from(JSON.stringify({ id: membroId, exp })).toString("base64url");
+  return `${payload}.${assinar(payload, segredo)}`;
+}
+
+function verificarToken(cabecalho, segredo) {
+  const [payload, assinatura] = (cabecalho || "").replace(/^Bearer\s+/i, "").split(".");
+  if (!payload || !assinatura) throw new UnauthorizedError(TOKEN_INVALIDO);
+  const esperada = Buffer.from(assinar(payload, segredo));
+  const recebida = Buffer.from(assinatura);
+  if (esperada.length !== recebida.length || !crypto.timingSafeEqual(esperada, recebida)) {
+    throw new UnauthorizedError(TOKEN_INVALIDO);
+  }
+  const { id, exp } = JSON.parse(Buffer.from(payload, "base64url").toString());
+  if (exp < Date.now() / 1000) throw new UnauthorizedError(TOKEN_INVALIDO);
+  return id;
+}
+```
+
+**Confira depois de aplicar:** o `grep` do token previsível (prefixo fixo concatenado ao id, como `'token-' + id`) não encontra nada. Na validação, a rota protegida responde 401 sem token, e responde como a linha de base com o token obtido no login de um usuário do seed.

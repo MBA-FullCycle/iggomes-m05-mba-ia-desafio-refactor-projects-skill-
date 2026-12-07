@@ -110,7 +110,7 @@
   - Endpoint público de criação ou atualização que aceita campo de privilégio do corpo da requisição (`role`, `is_admin`, `tipo`, `permissions`) e o grava sem restrição.
   - "Autenticação" que não autentica: token fixo ou previsível (`'token-' + id`), senha padrão quando o campo vem vazio, verificação de token que nunca é chamada.
   - Rotas administrativas (`/admin`, `/reset`, `/query`, `/debug`) sem verificação de identidade.
-- **Correção:** PT-08. Se a correção exigir criar autenticação, o achado fica como não corrigido (ver PT-08).
+- **Correção:** PT-08, e PT-19 para token previsível. O achado é sempre corrigido; se a correção exigir identidade, a recomendação indica qual linha da tabela do PT-08 se aplica (conferir a credencial enviada, token assinado ou chave de administração).
 
 ### AP-06 — Senha em texto puro ou com hash fraco
 
