@@ -1135,7 +1135,7 @@ code-smells-project/.claude/skills/refactor-arch/   (copiada para os outros dois
     ├── apis-deprecated.md           # Fase 2: APIs obsoletas e equivalentes modernos
     ├── template-relatorio.md        # formato das saídas das 3 fases
     ├── guidelines-mvc.md            # Fase 3: responsabilidades das camadas, config, erros, entry point, contrato HTTP
-    └── playbook-refatoracao.md      # Fase 3: 18 padrões de transformação com código antes/depois
+    └── playbook-refatoracao.md      # Fase 3: 19 padrões de transformação com código antes/depois
 ```
 
 | Área de conhecimento exigida | Arquivo |
@@ -1157,7 +1157,18 @@ code-smells-project/.claude/skills/refactor-arch/   (copiada para os outros dois
   3. registra status e chaves JSON de cada endpoint do inventário da Fase 1.
 
   Depois da refatoração, repete as mesmas requisições e compara. Só passam as diferenças declaradas como mudança de segurança.
-- **Contrato HTTP preservado:** métodos, caminhos, status e nomes de campos não mudam. As exceções são três tipos de correção de segurança, todos declarados no resumo da Fase 3: remover senhas, hashes e segredos das respostas; bloquear operações perigosas com 403; recusar entrada insegura. A Skill não cria autenticação. Achados que dependem dela ficam como "não corrigidos", com o motivo.
+- **Contrato HTTP preservado:** métodos, caminhos, status e nomes de campos não mudam. As exceções são correções de segurança, todas declaradas no resumo da Fase 3:
+  - remover senhas, hashes e segredos das respostas;
+  - bloquear com 403 operações sem uso legítimo;
+  - recusar entrada insegura;
+  - exigir credencial nas operações que um achado CRITICAL aponta;
+  - trocar um token previsível por um assinado, com o mesmo nome de campo.
+- **Todo CRITICAL é corrigido:** nenhum achado CRITICAL fica como "não corrigido" ou "fora do escopo". Quando a correção depende de identidade, a Skill aplica autenticação mínima só nas rotas apontadas, e só com o que o stack já traz (tabela do PT-08 e PT-19):
+  - confere a senha que o cliente já envia;
+  - emite um token assinado com a `SECRET_KEY` (`itsdangerous` no Flask, HMAC do `crypto` no Node);
+  - em projeto sem login, exige uma `ADMIN_API_KEY` lida do ambiente.
+
+  Cadastro novo, sessão por cookie, OAuth e dependências externas continuam proibidos. Achados HIGH, MEDIUM e LOW podem ficar sem correção, sempre com o motivo.
 - **Severidade fixada pelo catálogo:** cada anti-pattern traz a severidade e a justificativa pela escala do enunciado, para que o relatório não varie de execução para execução. A única regra variável é a de God Class: CRITICAL com dados, regras e rotas na mesma unidade; HIGH com duas dessas três.
 - **Saída em pt-BR:** os rótulos de severidade continuam em inglês, porque são os nomes da escala.
 
@@ -1172,7 +1183,7 @@ Os anti-patterns foram tirados dos 44 problemas da Análise Manual e generalizad
 | MEDIUM | AP-11 N+1 · AP-12 Validação ausente · AP-13 Erro genérico · AP-14 Duplicação · AP-15 API deprecated · AP-16 Callbacks aninhados · AP-17 `print` como log · AP-18 Responsabilidade no módulo errado | Cobrem performance, padronização e robustez. AP-15 atende ao requisito de APIs deprecated, e AP-16 existe porque o mesmo N+1 aparece como laço SQL, como callback aninhado e como lazy-load do ORM. |
 | LOW | AP-19 Magic numbers · AP-20 Nomes ruins e código verboso · AP-21 Código morto | Legibilidade. O AP-20 lembra que campos JSON são contrato e não podem ser renomeados. |
 
-Cada entrada traz sinais concretos com o `grep` correspondente (por exemplo, "query SQL dentro de laço sobre o resultado de outra query"), os casos que **não** são achado, e o padrão PT-xx do playbook que corrige o problema. Os 21 anti-patterns têm pelo menos um padrão de correção, e os 18 padrões têm exemplo antes/depois.
+Cada entrada traz sinais concretos com o `grep` correspondente (por exemplo, "query SQL dentro de laço sobre o resultado de outra query"), os casos que **não** são achado, e o padrão PT-xx do playbook que corrige o problema. Os 21 anti-patterns têm pelo menos um padrão de correção, e os 19 padrões têm exemplo antes/depois.
 
 ### Como a Skill se mantém independente de tecnologia
 
@@ -1201,18 +1212,46 @@ Cada entrada traz sinais concretos com o `grep` correspondente (por exemplo, "qu
 
   A causa estava nas referências (as guidelines mandavam trocar texto por JSON, e o playbook não dizia que unificar validação não pode endurecer regras). As duas regras foram corrigidas em `guidelines-mvc.md` e `playbook-refatoracao.md`, e as três cópias da Skill continuam idênticas.
 - **Custo:** cerca de US$ 4,60 nas três execuções das Fases 1 e 2 e US$ 14,50 nas três Fases 3, com 4 a 13 minutos por fase.
+- **Revisão: CRITICAL que ficavam sem correção.** Na primeira versão, o `SKILL.md` e o playbook proibiam criar autenticação, então dois CRITICAL apontados na Fase 2 continuavam no código refatorado:
+  - o token previsível `fake-jwt-token-<id>` do projeto 3;
+  - o checkout do projeto 2, que cobrava numa conta existente sem conferir o `pwd`.
+
+  Também ficaram públicas as rotas administrativas e de exclusão do projeto 2 e o `PUT` de papel e status do projeto 3. O que mudou na Skill:
+  - **Regra nova:** todo CRITICAL sai da Fase 3 como "Corrigido".
+  - **PT-08:** virou uma tabela de decisão (bloquear, conferir a credencial enviada, token assinado ou chave de administração).
+  - **PT-19 (novo):** token assinado com `itsdangerous` ou HMAC.
+  - **Validação:** chama cada rota protegida sem credencial (espera 401 ou 403) e com credencial (espera a resposta da linha de base).
+
+  A Skill rodou de novo nos três projetos, a partir do código original, com 18/18 CRITICAL corrigidos. Custo: US$ 2,95 nas Fases 1 e 2 e US$ 8,22 nas Fases 3, com 2 a 6 minutos por fase.
 
 ## Resultados
 
-Todos os números abaixo vêm dos relatórios em `reports/audit-project-{1,2,3}.md`. A validação funcional usa um roteiro independente da Skill (`reports/verificacao/roteiro-projeto-N.py`): ele faz uma requisição por endpoint e registra status e nomes de campo, primeiro nos originais (`baseline-projeto-N.txt`) e depois nos refatorados (`refatorado-projeto-N.txt`), todos em cópias fora do repositório e com banco recriado.
+Os números abaixo vêm de dois conjuntos de arquivos, ambos da execução mais recente da Skill sobre o código original:
+- `reports/audit-project-{1,2,3}.md`: relatórios da Fase 2;
+- `reports/refatoracao-project-{1,2,3}.md`: resumos da Fase 3, com a situação de cada achado.
+
+A validação funcional usa um roteiro independente da Skill (`reports/verificacao/roteiro-projeto-N.py`):
+- faz uma requisição por endpoint e registra status e nomes de campo;
+- roda primeiro nos originais (`baseline-projeto-N.txt`) e depois nos refatorados (`refatorado-projeto-N.txt`), sempre em cópias fora do repositório e com banco recriado;
+- chama cada rota protegida duas vezes: sem credencial e com credencial.
 
 ### Achados por severidade
 
-| Projeto | Stack detectada | Arquivos | CRITICAL | HIGH | MEDIUM | LOW | Total | APIs deprecated |
-|---|---|---|---|---|---|---|---|---|
-| 1 — code-smells-project | Python + Flask 3.1.1 + SQLite (sqlite3) | 4 | 7 | 6 | 7 | 3 | 23 | nenhuma |
-| 2 — ecommerce-api-legacy | JavaScript (Node.js) + Express 4 + SQLite (`:memory:`) | 3 | 5 | 4 | 6 | 3 | 18 | nenhuma |
-| 3 — task-manager-api | Python + Flask 3.0.0 + Flask-SQLAlchemy 3.1.1 | 15 | 6 | 2 | 11 | 3 | 22 | 2 (`Query.get`, `datetime.utcnow`) |
+| Projeto | Stack detectada | Arquivos | CRITICAL | HIGH | MEDIUM | LOW | Total | APIs deprecated | CRITICAL corrigidos |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 — code-smells-project | Python + Flask 3.1.1 + SQLite (sqlite3) | 4 | 6 | 5 | 6 | 3 | 20 | nenhuma | 6/6 |
+| 2 — ecommerce-api-legacy | JavaScript (Node.js) + Express 4 + SQLite (`:memory:`) | 3 | 6 | 5 | 6 | 3 | 20 | nenhuma | 6/6 |
+| 3 — task-manager-api | Python + Flask 3.0.0 + Flask-SQLAlchemy 3.1.1 | 15 | 6 | 3 | 9 | 3 | 21 | 2 (`Query.get`, `datetime.utcnow`) | 6/6 |
+
+### Como cada CRITICAL que dependia de identidade foi resolvido
+
+| Projeto | Achado | Correção (tabela do PT-08) |
+|---|---|---|
+| 1 | F-05: `POST /admin/query` (SQL livre) e `POST /admin/reset-db` | Sem uso legítimo por HTTP: as rotas respondem 403 sem executar nada. |
+| 2 | F-04: `GET /api/admin/financial-report` e `DELETE /api/users/:id` públicos | O projeto não tem login, então as rotas exigem `Authorization: Bearer <ADMIN_API_KEY>`, com comparação em tempo constante. Sem a chave → 401; sem a variável configurada → 403. |
+| 2 | F-05: checkout cobra numa conta existente sem conferir o `pwd` | Quando o e-mail já existe, o `pwd` é verificado contra o hash scrypt. Senha ausente ou errada → 401. |
+| 3 | F-04: token `fake-jwt-token-<id>` | O token agora é assinado com a `SECRET_KEY` via `itsdangerous.URLSafeTimedSerializer` (que vem com o Flask) e expira em 8 h. O campo `token` mantém o nome, e o token forjado recebe 401. |
+| 3 | F-05: papel `admin` no cadastro; `PUT` e `DELETE /users/<id>` de qualquer conta | O cadastro aceita só `role: user` (403 para outro valor). `PUT` e `DELETE` exigem o Bearer token do próprio usuário ou de um admin, e só admin troca `role` ou `active`. |
 
 Os três passam dos mínimos (5 achados, 1 CRITICAL ou HIGH). O projeto 3 é o único com APIs deprecated, e a Skill declarou "nenhuma encontrada" nos outros dois, como a regra manda.
 
@@ -1238,7 +1277,7 @@ src/AppManager.js (God)     src/app.js          # composição e entry point
 src/app.js                  src/config/index.js
 src/utils.js                src/models/         # database, user, course, enrollment, payment, auditLog
                             src/views/          # checkout, report, user (rotas)
-                            src/controllers/    # checkout, report, user
+                            src/controllers/    # auth (ADMIN_API_KEY), checkout, report, user
                             src/errors/index.js # erros e asyncHandler
 ```
 
@@ -1249,8 +1288,8 @@ Antes                       Depois
 app.py (rotas + app)        app.py              # create_app, blueprints, handlers
 database.py                 config/settings.py
 models/                     models/             # mantido; hash de senha com salt
-routes/ (regra de negócio)  routes/             # só roteamento; + category_routes, system_routes
-services/ (morto)          controllers/        # task, user, category, report, validation
+routes/ (regra de negócio)  routes/             # só roteamento; + category_routes
+services/ (morto)          controllers/        # auth (token assinado), task, user, category, report
 utils/ (morto)             errors/handlers.py
 ```
 
@@ -1259,18 +1298,18 @@ utils/ (morto)             errors/handlers.py
 | Projeto | Mudança |
 |---|---|
 | 1 | `senha` sai de `GET /usuarios` e `GET /usuarios/<id>`; `secret_key` sai de `GET /health`; `POST /admin/query` e `POST /admin/reset-db` respondem 403 |
-| 2 | sem `pwd`, o checkout recusa com 400 em vez de criar usuário com senha padrão; cartão e chave do gateway saem dos logs |
-| 3 | `password` sai de `GET /users/<id>`, `POST /users`, `PUT /users/<id>` e `POST /login` |
+| 2 | `GET /api/admin/financial-report` e `DELETE /api/users/:id` exigem `Authorization: Bearer <ADMIN_API_KEY>` (401 sem chave; 403 sem a variável); checkout de e-mail existente com `pwd` ausente ou errado → 401; usuário novo sem `pwd` → 400, em vez de receber a senha padrão; `card` que não é texto → 400; cartão e chave do gateway saem dos logs |
+| 3 | `password` sai de `GET /users/<id>`, `POST /users`, `PUT /users/<id>` e `POST /login`; o valor de `token` passa a ser assinado; `POST /users` com `role` diferente de `user` → 403; `PUT` e `DELETE /users/<id>` exigem Bearer token (401 sem token; 403 sem permissão); erros do framework saem em JSON |
 
 ### Validação de endpoints
 
-Execução final, feita em cópias recriadas do repositório (item 5.2 do plano):
+Execução final, feita em cópias novas do original e do refatorado, com banco recriado (`ADMIN_API_KEY` definida no ambiente do projeto 2):
 
-| Projeto | Endpoints | Status iguais ao original | Diferenças |
-|---|---|---|---|
-| 1 | 19 | 19/19 (21 requisições, incluindo 2 de erro) | só as declaradas acima |
-| 2 | 3 | 3/3 | nenhuma (saída idêntica) |
-| 3 | 22 | 22/22 (24 requisições, incluindo 2 de erro) | só a remoção de `password` |
+| Projeto | Endpoints | Requisições | Status igual ao original | Diferenças |
+|---|---|---|---|---|
+| 1 | 19 | 21 | 19/21 | Só as declaradas: `senha` e `secret_key` fora das respostas; `/admin/*` → 403. |
+| 2 | 3 | 9 | 6/9 | Só as declaradas: sem `ADMIN_API_KEY` → 401 no relatório e no DELETE; senha errada em conta existente → 401. Com credencial ou com a senha certa, a resposta é igual à do original. |
+| 3 | 22 | 29 | 25/29 | Só as declaradas: `password` fora das respostas; `role: admin` no cadastro → 403; `PUT` e `DELETE /users/<id>` sem token → 401 (com o token forjado `fake-jwt-token-1` também → 401). Com o token de admin do seed, a resposta é igual à do original. |
 
 ### Checklist de validação
 
@@ -1282,7 +1321,7 @@ Os itens da Fase 1 e 2 se referem ao relatório de cada projeto. Os da Fase 3 fo
 | Nº de arquivos condiz (4 / 3 / 15) | ✅ | ✅ | ✅ |
 | Relatório segue o template, com arquivo e linhas | ✅ | ✅ | ✅ |
 | Ordenado de CRITICAL a LOW | ✅ | ✅ | ✅ |
-| Mínimo de 5 achados | ✅ 23 | ✅ 18 | ✅ 22 |
+| Mínimo de 5 achados | ✅ 20 | ✅ 20 | ✅ 21 |
 | APIs deprecated | ✅ "nenhuma" declarado | ✅ "nenhuma" declarado | ✅ 2 achados |
 | Pausa antes da Fase 3 | ✅ termina com `[s/n]` | ✅ | ✅ |
 | Estrutura MVC | ✅ | ✅ | ✅ |
@@ -1291,33 +1330,42 @@ Os itens da Fase 1 e 2 se referem ao relatório de cada projeto. Os da Fase 3 fo
 | Erros centralizados | ✅ `errors/handlers.py` | ✅ `src/errors/index.js` | ✅ `errors/handlers.py` |
 | Entry point claro | ✅ `app.py` | ✅ `src/app.js` | ✅ `app.py` |
 | Aplicação inicia sem erros | ✅ `log-boot-projeto-1.txt` | ✅ `log-boot-projeto-2.txt` | ✅ `log-boot-projeto-3.txt` |
-| Endpoints originais respondem | ✅ 19/19 | ✅ 3/3 | ✅ 22/22 |
+| Endpoints originais respondem | ✅ 19/19 | ✅ 3/3 (com credencial) | ✅ 22/22 (com credencial) |
+| Todos os CRITICAL corrigidos | ✅ 6/6 (`refatoracao-project-1.md`) | ✅ 6/6 (`refatoracao-project-2.md`) | ✅ 6/6 (`refatoracao-project-3.md`) |
 
 ### Logs das aplicações rodando
 
 Os logs completos estão em `reports/verificacao/log-boot-projeto-N.txt`. Trechos:
 
 ```
-# Projeto 1 (PORT=5120)
-INFO:__main__:Servidor iniciado em http://localhost:5120
- * Running on http://127.0.0.1:5120
-INFO:werkzeug:127.0.0.1 - - "GET /health HTTP/1.1" 200 -
+# Projeto 1 (PORT=5311)
+INFO:__main__:Servidor iniciado em http://0.0.0.0:5311
+ * Running on http://127.0.0.1:5311
+WARNING:controllers.sistema_controller:Operação administrativa bloqueada: query
 
-# Projeto 2 (PORT=3120)
-LMS API rodando na porta 3120
-Processando pagamento do cartão ****4444       # número mascarado
+# Projeto 2 (PORT=3311)
+Frankenstein LMS rodando na porta 3311...
+Processando pagamento com cartão ****4444       # número mascarado
 
-# Projeto 3 (PORT=5122, depois de python seed.py)
- * Running on http://127.0.0.1:5122
-INFO:werkzeug:127.0.0.1 - - "GET /users HTTP/1.1" 200 -
-INFO:controllers.user_controller:Usuário criado: id=4
+# Projeto 3 (PORT=5313, depois de python seed.py)
+ * Running on http://127.0.0.1:5313
+INFO:werkzeug:127.0.0.1 - - "POST /login HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - "POST /users HTTP/1.1" 403 -     # role admin recusado
+INFO:werkzeug:127.0.0.1 - - "PUT /users/1 HTTP/1.1" 401 -    # sem token
 ```
 
 ### Observações sobre o comportamento da Skill em cada stack
 
-- **Projeto 1 (monolito plano em Flask):** o caso em que a Skill mais construiu: criou todas as camadas, trocou concatenação de SQL por consultas parametrizadas e bloqueou os dois endpoints administrativos com 403. Foi também onde o roteiro independente achou um desvio (validação do `PUT`).
-- **Projeto 2 (Node.js, God Class com callbacks):** a mesma Skill, sem edição, converteu callbacks aninhados em `async/await` com transação e trocou o formato de log para dados mascarados. O desvio foi o formato do corpo de erro.
-- **Projeto 3 (camadas parciais, ORM):** a Skill reconheceu `models/` e `routes/`, aproveitou ambos, e removeu `services/` e `utils/` por serem código morto. Reportou as duas APIs deprecated e trocou o hash MD5 por `werkzeug.security` (com salt). A recomendação do relatório era aceitar também os hashes MD5 antigos e migrá-los no primeiro login, mas a refatoração não implementou isso: um banco criado antes dela precisa ser recriado com `python seed.py`.
+- **Projeto 1 (monolito plano em Flask):** é onde a Skill mais construiu: criou todas as camadas, trocou a concatenação de SQL por consultas parametrizadas e migra para hash, no boot, as senhas em texto puro de um `loja.db` antigo. As duas rotas `/admin` caíram na primeira linha do PT-08, porque SQL livre e reset em massa não têm uso legítimo por HTTP: elas respondem 403. O relatório tinha sugerido chave de administração, e a Fase 3 corrigiu a escolha seguindo a ordem da tabela.
+- **Projeto 2 (Node.js, God Class com callbacks):** a Skill converteu os callbacks aninhados em `async/await` com transação e mascarou o cartão no log. Como o projeto não tem login:
+  - as rotas administrativas usam a `ADMIN_API_KEY`;
+  - o checkout passou a conferir o `pwd` contra o hash scrypt quando o e-mail já existe.
+- **Projeto 3 (camadas parciais, ORM):** a Skill reconheceu `models/` e `routes/`, aproveitou os dois e removeu `services/` e `utils/` por serem código morto. Também:
+  - reportou e corrigiu as duas APIs deprecated;
+  - trocou o MD5 por `werkzeug.security`;
+  - aproveitou o login que já existia para emitir um token assinado com `itsdangerous`, que agora protege `PUT` e `DELETE /users/<id>`.
+
+  Um banco criado antes da refatoração precisa ser recriado com `python seed.py`, porque os hashes MD5 antigos não são migrados. A Skill marcou como "Não corrigido" um achado MEDIUM (F-11, transformar 500 em 400), porque isso mudaria o contrato. É o tipo de exceção que a regra ainda permite fora dos CRITICAL.
 - **Independência de tecnologia:** a mesma pasta da Skill foi usada nos três projetos, e `diff -r` entre as três cópias não mostra diferença.
 
 ## Como Executar
@@ -1355,10 +1403,13 @@ Para salvar a saída da Fase 2, copie o relatório de cada execução para `repo
 | `PORT` | 1, 2, 3 | 5000 (Flask), 3000 (Node) | porta do servidor |
 | `HOST` | 1, 3 | `0.0.0.0` | endereço de bind |
 | `DEBUG` | 1, 3 | `false` | modo debug do Flask |
-| `SECRET_KEY` | 1, 3 | gerada a cada boot | chave de sessão |
+| `SECRET_KEY` | 1, 3 | gerada a cada boot | Chave da aplicação. No projeto 3 assina os tokens de login, que deixam de valer quando o processo reinicia sem a variável. |
+| `TOKEN_MAX_AGE_SECONDS` | 3 | `28800` (8 h) | validade do token de login |
+| `ADMIN_API_KEY` | 2 | nenhum | chave exigida em `Authorization: Bearer` no relatório financeiro e na exclusão de usuário; sem ela, essas rotas respondem 403 |
 | `DATABASE_PATH` | 1 | `loja.db` | arquivo SQLite |
 | `DATABASE_URL` | 3 | `sqlite:///tasks.db` | URI do banco |
-| `AMBIENTE` | 1 | `producao` | rótulo exibido no `/health` |
+| `DB_FILE` | 2 | `:memory:` | arquivo SQLite |
+| `LOG_LEVEL` | 1 | `INFO` | nível de log |
 
 ### Subir as aplicações
 
@@ -1367,10 +1418,15 @@ Para salvar a saída da Fase 2, copie o relatório de cada execução para `repo
 cd code-smells-project && pip install -r requirements.txt && PORT=5000 python app.py
 
 # Projeto 2
-cd ecommerce-api-legacy && npm install && PORT=3000 npm start
+cd ecommerce-api-legacy && npm install && ADMIN_API_KEY=<chave> PORT=3000 npm start
 
 # Projeto 3
 cd task-manager-api && pip install -r requirements.txt && python seed.py && PORT=5000 python app.py
+
+# Projeto 3: token para PUT/DELETE /users/<id> (admin do seed)
+curl -s -X POST localhost:5000/login -H 'Content-Type: application/json' \
+  -d '{"email":"joao@email.com","password":"1234"}'     # devolve {"token": ...}
+curl -X DELETE localhost:5000/users/2 -H "Authorization: Bearer <token>"
 ```
 
 No macOS, a porta 5000 costuma estar ocupada pelo AirPlay Receiver: use `PORT=5001` ou outra porta livre.
@@ -1385,5 +1441,5 @@ No macOS, a porta 5000 costuma estar ocupada pelo AirPlay Receiver: use `PORT=50
    diff reports/verificacao/baseline-projeto-1.txt refatorado.txt
    ```
 
-   As únicas diferenças aceitáveis são as da tabela "Mudanças de contrato declaradas". O roteiro precisa do pacote `requests` e de banco recriado a cada execução.
+   As únicas diferenças aceitáveis são as da tabela "Mudanças de contrato declaradas". O roteiro precisa do pacote `requests` e de banco recriado a cada execução. No projeto 2, rode o roteiro e a aplicação com a mesma `ADMIN_API_KEY` no ambiente. No projeto 3, o roteiro faz login com o admin do seed e usa o token nas rotas protegidas.
 3. **Skill idêntica nos três projetos:** `diff -r code-smells-project/.claude/skills/refactor-arch ecommerce-api-legacy/.claude/skills/refactor-arch` (sem saída).

@@ -10,7 +10,7 @@ O alvo é uma API em camadas **Models**, **Views/Routes** e **Controllers**, com
 | **Controllers** | Casos de uso e fluxo da aplicação: validação de entrada, regras de negócio, orquestração de vários models, transações, decisões de status de domínio. Recebem dados simples (dicionários/objetos) e devolvem dados simples ou levantam exceções de domínio. | Objetos de requisição e resposta do framework, SQL direto, montagem de resposta HTTP. | Models; exceções de domínio; configuração. |
 | **Views/Routes** | Declaração das rotas (método e caminho idênticos aos originais), leitura de parâmetros e corpo, chamada de um controller, conversão do resultado em resposta HTTP (status e JSON). | SQL, regras de negócio, laços sobre dados de domínio, `try/except` genérico. | Controllers. |
 | **Configuração** | Leitura de variáveis de ambiente, valores padrão não secretos, geração de segredo efêmero quando ausente. | Lógica de negócio. | Nada da aplicação. |
-| **Erros** | Exceções de domínio (`ValidationError` → 400, `ForbiddenError` → 403, `NotFoundError` → 404, `ConflictError` → 409) e o handler central que as converte em resposta, com 500 genérico para o resto. | Regras de negócio. | Nada além do framework. |
+| **Erros** | Exceções de domínio (`ValidationError` → 400, `UnauthorizedError` → 401, `ForbiddenError` → 403, `NotFoundError` → 404, `ConflictError` → 409) e o handler central que as converte em resposta, com 500 genérico para o resto. | Regras de negócio. | Nada além do framework. |
 | **Ponto de entrada** | A composição: carrega a configuração, cria a conexão ou sessão, registra rotas e handler de erros e inicia o servidor. | Rotas, SQL, regras. | Todas as camadas. |
 
 ### Direção das dependências
@@ -31,6 +31,7 @@ Nenhuma camada importa o ponto de entrada nem uma camada acima dela. Models não
 - **Segredos** não têm valor literal no código:
   - **Chave de sessão ou assinatura:** se a variável não existir, gere uma aleatória no boot (`secrets.token_hex(32)` ou `crypto.randomBytes(32).toString('hex')`). A aplicação sobe sem configuração.
   - **Credenciais de serviços externos** (senha de banco, chave de gateway, SMTP): só do ambiente; sem a variável, o valor fica vazio ou nulo. Nunca as escreva em log.
+  - **Chave de administração** (`ADMIN_API_KEY`, só quando o PT-08 a exige): só do ambiente, sem valor padrão. Sem a variável, as rotas que dependem dela respondem 403.
 - A porta vem de uma variável (`PORT`) com o padrão original.
 
 ## 3. Tratamento de erros centralizado
@@ -93,5 +94,10 @@ app.py             (composition root: create_app + execução)
 - **Únicas mudanças permitidas**, sempre por segurança, e todas declaradas no resumo da Fase 3:
   1. **Remover dados sensíveis da resposta:** senha, hash de senha, segredo da aplicação, credenciais.
   2. **Bloquear operação perigosa:** a rota continua existindo e passa a responder **403** no formato de erro do projeto, sem executar. Vale para execução de SQL ou código recebido, reset ou exclusão em massa sem proteção, e concessão de privilégio por endpoint público.
-  3. **Recusar com 4xx** uma entrada que hoje é aceita de forma insegura (por exemplo, senha ausente que vira senha padrão).
-- **Não crie autenticação nem autorização** (login novo, validação de token, middleware de auth). Achados que só se resolvem com autenticação ficam como **não corrigidos**, com o motivo "requer autenticação, fora do escopo".
+  3. **Recusar com 4xx** uma entrada que hoje é aceita de forma insegura (por exemplo, senha ausente que vira senha padrão, ou senha errada para uma conta que já existe).
+  4. **Exigir credencial** nas operações que um achado CRITICAL aponta (PT-08): sem credencial ou com credencial inválida → **401**; com credencial válida, mas sem permissão → **403**. Com credencial válida e permissão, a resposta é a da linha de base.
+  5. **Trocar o valor de um token** previsível por um token assinado (PT-19), mantendo o nome do campo.
+- **Autenticação mínima, só para fechar CRITICAL:** todo achado CRITICAL é corrigido, mesmo quando isso exige identidade.
+  - Use o que o framework ou o runtime já trazem: `itsdangerous` no Flask, `crypto` no Node.
+  - Proteja só as rotas apontadas pelos achados.
+  - Não crie cadastro novo, sessão por cookie, OAuth nem dependência externa.

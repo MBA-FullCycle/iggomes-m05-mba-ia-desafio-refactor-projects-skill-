@@ -1,9 +1,10 @@
-"""Conexão SQLite por requisição, criação do esquema e seed."""
+"""Conexão por requisição, criação do esquema e seed."""
 import sqlite3
 
 from flask import current_app, g
+from werkzeug.security import generate_password_hash
 
-from models import produto_model, usuario_model
+PREFIXOS_HASH = ("scrypt:", "pbkdf2:")
 
 ESQUEMA = (
     """
@@ -48,40 +49,77 @@ ESQUEMA = (
     """,
 )
 
+PRODUTOS_SEED = [
+    ("Notebook Gamer", "Notebook potente para jogos", 5999.99, 10, "informatica"),
+    ("Mouse Wireless", "Mouse sem fio ergonômico", 89.90, 50, "informatica"),
+    ("Teclado Mecânico", "Teclado mecânico RGB", 299.90, 30, "informatica"),
+    ("Monitor 27''", "Monitor 27 polegadas 144hz", 1899.90, 15, "informatica"),
+    ("Headset Gamer", "Headset com microfone", 199.90, 25, "informatica"),
+    ("Cadeira Gamer", "Cadeira ergonômica", 1299.90, 8, "moveis"),
+    ("Webcam HD", "Webcam 1080p", 249.90, 20, "informatica"),
+    ("Hub USB", "Hub USB 3.0 7 portas", 79.90, 40, "informatica"),
+    ("SSD 1TB", "SSD NVMe 1TB", 449.90, 35, "informatica"),
+    ("Camiseta Dev", "Camiseta estampa código", 59.90, 100, "vestuario"),
+]
+
+# Usuários de exemplo: as senhas são gravadas apenas como hash.
+USUARIOS_SEED = [
+    ("Admin", "admin@loja.com", "admin123", "admin"),
+    ("João Silva", "joao@email.com", "123456", "cliente"),
+    ("Maria Santos", "maria@email.com", "senha123", "cliente"),
+]
+
 
 def conectar(caminho):
-    conn = sqlite3.connect(caminho)
-    conn.row_factory = sqlite3.Row
-    return conn
+    conexao = sqlite3.connect(caminho)
+    conexao.row_factory = sqlite3.Row
+    return conexao
 
 
 def get_db():
-    """Conexão da requisição atual, aberta sob demanda e fechada no teardown."""
     if "db" not in g:
         g.db = conectar(current_app.config["DATABASE_PATH"])
     return g.db
 
 
-def close_db(_exc=None):
-    conn = g.pop("db", None)
-    if conn is not None:
-        conn.close()
+def close_db(_erro=None):
+    conexao = g.pop("db", None)
+    if conexao is not None:
+        conexao.close()
 
 
-def inicializar(conn):
-    """Cria as tabelas e, com o catálogo vazio, insere os dados de exemplo."""
-    with conn:
+def criar_esquema_e_seed(conexao):
+    with conexao:
         for ddl in ESQUEMA:
-            conn.execute(ddl)
-    if produto_model.contar_todos(conn) == 0:
-        with conn:
-            produto_model.inserir_seed(conn)
-            usuario_model.inserir_seed(conn)
-    with conn:
-        usuario_model.migrar_senhas_texto_puro(conn)
+            conexao.execute(ddl)
+        if conexao.execute("SELECT COUNT(*) FROM produtos").fetchone()[0] == 0:
+            conexao.executemany(
+                "INSERT INTO produtos (nome, descricao, preco, estoque, categoria) VALUES (?, ?, ?, ?, ?)",
+                PRODUTOS_SEED,
+            )
+            conexao.executemany(
+                "INSERT INTO usuarios (nome, email, senha, tipo) VALUES (?, ?, ?, ?)",
+                [(nome, email, generate_password_hash(senha), tipo) for nome, email, senha, tipo in USUARIOS_SEED],
+            )
+        _migrar_senhas_em_texto_puro(conexao)
+
+
+def _migrar_senhas_em_texto_puro(conexao):
+    """Converte para hash senhas gravadas em texto puro por versões anteriores."""
+    linhas = conexao.execute("SELECT id, senha FROM usuarios").fetchall()
+    for linha in linhas:
+        senha = linha["senha"]
+        if senha and not senha.startswith(PREFIXOS_HASH):
+            conexao.execute(
+                "UPDATE usuarios SET senha = ? WHERE id = ?",
+                (generate_password_hash(senha), linha["id"]),
+            )
 
 
 def init_app(app):
     app.teardown_appcontext(close_db)
-    with app.app_context():
-        inicializar(get_db())
+    conexao = conectar(app.config["DATABASE_PATH"])
+    try:
+        criar_esquema_e_seed(conexao)
+    finally:
+        conexao.close()

@@ -1,7 +1,7 @@
-"""Rotas HTTP de pedidos."""
+"""Rotas HTTP de pedidos e relatórios."""
 from flask import Blueprint, jsonify, request
 
-from controllers import pedido_controller
+from controllers import pedido_controller, relatorio_controller
 
 bp = Blueprint("pedidos", __name__)
 
@@ -14,7 +14,7 @@ def criar_pedido():
 
 @bp.route("/pedidos", methods=["GET"])
 def listar_todos_pedidos():
-    return jsonify({"dados": pedido_controller.listar_todos(), "sucesso": True}), 200
+    return jsonify({"dados": pedido_controller.listar(), "sucesso": True}), 200
 
 
 @bp.route("/pedidos/usuario/<int:usuario_id>", methods=["GET"])
@@ -26,3 +26,8 @@ def listar_pedidos_usuario(usuario_id):
 def atualizar_status_pedido(pedido_id):
     pedido_controller.atualizar_status(pedido_id, request.get_json(silent=True))
     return jsonify({"sucesso": True, "mensagem": "Status atualizado"}), 200
+
+
+@bp.route("/relatorios/vendas", methods=["GET"])
+def relatorio_vendas():
+    return jsonify({"dados": relatorio_controller.relatorio_vendas(), "sucesso": True}), 200

@@ -17,6 +17,7 @@ Você vai analisar, auditar e refatorar para MVC o projeto do **diretório atual
    - permitido: ler arquivos, `grep`, `find`, `ls`, `wc`, `git ls-files`, `git status`;
    - proibido: criar ou editar arquivos, instalar dependências, iniciar a aplicação (o boot pode criar arquivos de banco).
 5. **Referências:** leia cada arquivo de `references/` no momento indicado e siga-o. Se uma regra deste arquivo e uma referência parecerem conflitar, este arquivo vale.
+6. **Todo CRITICAL é corrigido:** cada achado CRITICAL da Fase 2 sai da Fase 3 como "Corrigido". Para CRITICAL não existe "fora do escopo", nem mesmo quando a correção exige autenticação: nesse caso, aplique a autenticação mínima do playbook (PT-08 e PT-19).
 
 Arquivos de referência:
 - [references/analise-de-projeto.md](references/analise-de-projeto.md): heurísticas da Fase 1.
@@ -80,8 +81,11 @@ Arquivos de referência:
    - aproveite as camadas que já existem;
    - mantenha o ponto de entrada no mesmo caminho;
    - não crie camadas além de Models, Views/Routes, Controllers, Configuração e Erros.
-3. Associe cada achado F-xx a um padrão PT-xx, ou ao motivo de não corrigir (por exemplo "requer autenticação, fora do escopo" ou "mudaria o contrato").
+3. Associe cada achado F-xx a um padrão PT-xx.
+   - **CRITICAL:** sempre recebe correção. Se ela depende de identidade, escolha a linha da tabela do PT-08 que se aplica (verificar a credencial que o cliente já envia, token assinado ou chave de administração).
+   - **HIGH, MEDIUM ou LOW:** pode ficar sem correção, só com o motivo (por exemplo "mudaria o contrato").
 4. Liste as mudanças de contrato que serão feitas. Só valem as permitidas pela seção 7 das guidelines.
+5. Liste os endpoints que passarão a exigir credencial e de onde ela vem na validação: login com um usuário do seed, ou a chave de administração definida no ambiente de validação.
 
 ### 3.2 Preparar o ambiente e medir a linha de base (antes de alterar o código)
 
@@ -102,7 +106,8 @@ Arquivos de referência:
    - envie **uma requisição válida para cada endpoint do inventário**, montada a partir do código, dos dados de seed e de exemplos do projeto (README, arquivos `.http`);
    - faça as requisições na ordem: leituras → criações → atualizações → exclusões e operações destrutivas por último, reaproveitando os ids devolvidos nas criações;
    - registre, para cada endpoint, o status HTTP e o conjunto de caminhos de chaves do JSON da resposta (para listas, as chaves do primeiro item; para resposta em texto, só o status e o tipo);
-   - tenha um modo de comparação: recebe a linha de base e a lista de mudanças declaradas e aponta qualquer diferença de status ou de chaves que não esteja declarada.
+   - tenha um modo de comparação: recebe a linha de base e a lista de mudanças declaradas e aponta qualquer diferença de status ou de chaves que não esteja declarada;
+   - para cada endpoint que passará a exigir credencial (3.1, passo 5), faça no modo de comparação duas requisições: uma sem credencial, que deve receber o 401 ou 403 declarado, e uma com credencial válida, que deve responder como a linha de base.
 7. **Medir.** Rode o script contra o original e salve a linha de base. Todo endpoint do inventário precisa ter resposta registrada.
 8. **Encerrar o original.** Encerre o processo e restaure o estado inicial do banco (apague só arquivos de banco ignorados pelo Git e refaça o seed), para que a versão refatorada comece do mesmo ponto.
 
@@ -113,20 +118,22 @@ Arquivos de referência:
    2. erros (PT-06);
    3. composição e conexão (PT-05);
    4. models, controllers e views/routes por domínio (PT-03, PT-04);
-   5. correções de segurança (PT-02, PT-07, PT-08, PT-09);
+   5. correções de segurança (PT-02, PT-07, PT-08, PT-09, PT-19);
    6. demais padrões;
    7. remoção de código morto e dos arquivos antigos (PT-18) por último.
-2. Preserve o contrato HTTP: mesmos métodos, caminhos, status e nomes de campos, salvo as mudanças de segurança declaradas. Não crie autenticação. Não adicione dependências externas.
-3. Mantenha os comandos de execução do README funcionando, com a porta lida do ambiente e o padrão original.
+2. Preserve o contrato HTTP: mesmos métodos, caminhos, status e nomes de campos, salvo as mudanças de segurança declaradas. Não adicione dependências externas.
+3. Autenticação só onde um achado CRITICAL exige, e só com o que o framework ou o runtime já trazem (PT-08, PT-19). As demais rotas continuam públicas como antes.
+4. Mantenha os comandos de execução do README funcionando, com a porta lida do ambiente e o padrão original.
 
 ### 3.4 Validar
 
 1. Restaure o estado inicial do banco (seed, se houver) e suba a aplicação **refatorada** pelos comandos do projeto, com `PORT=<livre>` no ambiente e a saída em `$VAL_DIR/boot-refatorado.log`.
 2. Confirme que o processo continua de pé, responde à primeira requisição e que o log não tem traceback nem erro.
 3. Rode o script em modo de comparação, com a lista de mudanças de contrato declaradas.
-4. Confira estaticamente, com o `grep` dos sinais do catálogo, que os achados marcados como corrigidos não aparecem mais. Em especial: nenhum segredo literal e nenhum SQL concatenado com entrada externa.
-5. **Se houver falha** (boot com erro, endpoint divergente sem mudança declarada, sinal ainda presente): corrija o código e repita a validação, até três rodadas. Se persistir, registre a falha no resumo. **Nunca declare sucesso sem ter medido.**
-6. Encerre todos os processos iniciados, apague `$VAL_DIR` e confirme com `git status --short` que ambientes e bancos não aparecem como arquivos novos.
+4. Confira estaticamente, com o `grep` dos sinais do catálogo, que os achados marcados como corrigidos não aparecem mais. Em especial: nenhum segredo literal, nenhum SQL concatenado com entrada externa e nenhum token previsível.
+5. Confira que **todos** os achados CRITICAL estão corrigidos. Para cada um, aponte a mudança no código e a requisição da validação que a comprova (por exemplo: sem credencial → 401; com credencial → status da linha de base).
+6. **Se houver falha** (boot com erro, endpoint divergente sem mudança declarada, sinal ainda presente, CRITICAL sem correção): corrija o código e repita a validação, até três rodadas. Se persistir, registre a falha no resumo. **Nunca declare sucesso sem ter medido.**
+7. Encerre todos os processos iniciados, apague `$VAL_DIR` e confirme com `git status --short` que ambientes e bancos não aparecem como arquivos novos.
 
 ### 3.5 Resumo
 
