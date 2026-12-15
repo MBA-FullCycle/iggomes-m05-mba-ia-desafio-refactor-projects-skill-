@@ -1,68 +1,58 @@
-const { ValidationError, NotFoundError } = require('../errors');
-const { hashPassword } = require('../models/user.model');
-const { PAYMENT_STATUS } = require('../models/payment.model');
+const { ValidationError, UnauthorizedError, NotFoundError } = require('../errors');
+const { hashPassword, verifyPassword } = require('../models/password');
+const { PAYMENT_STATUS, APPROVED_CARD_PREFIX } = require('../models/payment.model');
 
-// Regra simulada de aprovação: cartões que começam com este prefixo são aprovados.
-const APPROVED_CARD_PREFIX = '4';
-const CARD_VISIBLE_DIGITS = 4;
-const INVALID_INPUT_MESSAGE = 'Bad Request';
+const MSG_BAD_REQUEST = 'Bad Request';
+const MSG_COURSE_NOT_FOUND = 'Curso não encontrado';
+const MSG_PAYMENT_DENIED = 'Pagamento recusado';
+const MSG_INVALID_CREDENTIALS = 'Credenciais inválidas';
+const MSG_PASSWORD_REQUIRED = 'Senha é obrigatória';
+const MSG_SUCCESS = 'Sucesso';
 
-const isFilledString = (value) => typeof value === 'string' && value.length > 0;
-const isOptionalString = (value) => value === undefined || value === null || typeof value === 'string';
+const maskCard = (card) => `****${card.slice(-4)}`;
 
-function parseCourseId(value) {
-    if (typeof value !== 'number' && typeof value !== 'string') return null;
-    const courseId = Number(value);
-    return Number.isInteger(courseId) && courseId > 0 ? courseId : null;
+// Campos JSON do contrato: usr, eml, pwd, c_id, card.
+function validateCheckout(body) {
+    const { usr: name, eml: email, pwd: password, c_id: courseId, card } = body || {};
+    if (!name || !email || !courseId || !card) throw new ValidationError(MSG_BAD_REQUEST);
+    if (typeof card !== 'string') throw new ValidationError(MSG_BAD_REQUEST);
+    return { name, email, password, courseId, card };
 }
 
-// Os nomes dos campos (usr, eml, pwd, c_id, card) fazem parte do contrato HTTP.
-function validateCheckoutInput(body) {
-    const { usr, eml, pwd, c_id: rawCourseId, card } = body || {};
-    if (!usr || !eml || !rawCourseId || !card) throw new ValidationError(INVALID_INPUT_MESSAGE);
-
-    const courseId = parseCourseId(rawCourseId);
-    const typesAreValid = isFilledString(usr) && isFilledString(eml) && isFilledString(card) && isOptionalString(pwd);
-    if (!typesAreValid || courseId === null) throw new ValidationError(INVALID_INPUT_MESSAGE);
-
-    return { name: usr, email: eml, password: pwd || null, courseId, card };
-}
-
-function decidePaymentStatus(card) {
-    return card.startsWith(APPROVED_CARD_PREFIX) ? PAYMENT_STATUS.PAID : PAYMENT_STATUS.DENIED;
-}
-
-const maskCard = (card) => `****${card.slice(-CARD_VISIBLE_DIGITS)}`;
+const paymentStatusFor = (card) => (card.startsWith(APPROVED_CARD_PREFIX) ? PAYMENT_STATUS.PAID : PAYMENT_STATUS.DENIED);
 
 function createCheckoutController({ db, userModel, courseModel, enrollmentModel, paymentModel, auditLogModel }) {
-    async function findOrCreateUser({ name, email, password }) {
-        const existingUser = await userModel.findByEmail(email);
-        if (existingUser) return existingUser.id;
-        if (!password) throw new ValidationError('Senha é obrigatória');
-        return userModel.create({ name, email, passwordHash: await hashPassword(password) });
+    // Conta existente: a senha enviada precisa conferir. Conta nova: senha obrigatória, gravada com hash.
+    async function resolveBuyer({ name, email, password }) {
+        const user = await userModel.findByEmail(email);
+        if (user) {
+            if (!password || !(await verifyPassword(password, user.pass))) throw new UnauthorizedError(MSG_INVALID_CREDENTIALS);
+            return { userId: user.id };
+        }
+        if (!password) throw new ValidationError(MSG_PASSWORD_REQUIRED);
+        return { newUser: { name, email, passwordHash: await hashPassword(password) } };
     }
 
     return {
         async checkout(body) {
-            const input = validateCheckoutInput(body);
-
+            const input = validateCheckout(body);
             const course = await courseModel.findActiveById(input.courseId);
-            if (!course) throw new NotFoundError('Curso não encontrado');
+            if (!course) throw new NotFoundError(MSG_COURSE_NOT_FOUND);
 
-            // O pagamento é decidido antes de qualquer gravação: checkout recusado não deixa dados para trás.
-            console.info(`Processando pagamento do cartão ${maskCard(input.card)}`);
-            const paymentStatus = decidePaymentStatus(input.card);
-            if (paymentStatus === PAYMENT_STATUS.DENIED) throw new ValidationError('Pagamento recusado');
+            const buyer = await resolveBuyer(input);
+
+            console.info(`Processando pagamento com cartão ${maskCard(input.card)}`);
+            const status = paymentStatusFor(input.card);
+            if (status === PAYMENT_STATUS.DENIED) throw new ValidationError(MSG_PAYMENT_DENIED);
 
             const enrollmentId = await db.transaction(async () => {
-                const userId = await findOrCreateUser(input);
-                const newEnrollmentId = await enrollmentModel.create({ userId, courseId: course.id });
-                await paymentModel.create({ enrollmentId: newEnrollmentId, amount: course.price, status: paymentStatus });
-                await auditLogModel.create(`Checkout curso ${course.id} por ${userId}`);
+                const userId = buyer.userId || (await userModel.create(buyer.newUser));
+                const newEnrollmentId = await enrollmentModel.create(userId, input.courseId);
+                await paymentModel.create(newEnrollmentId, course.price, status);
+                await auditLogModel.record(`Checkout curso ${input.courseId} por ${userId}`);
                 return newEnrollmentId;
             });
-
-            return { enrollmentId };
+            return { msg: MSG_SUCCESS, enrollment_id: enrollmentId };
         },
     };
 }

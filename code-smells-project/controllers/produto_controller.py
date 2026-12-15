@@ -1,4 +1,4 @@
-"""Casos de uso de produtos: validação, regras e transações."""
+"""Casos de uso de produtos."""
 import logging
 
 from errors.handlers import NotFoundError, ValidationError
@@ -7,26 +7,27 @@ from models.database import get_db
 
 logger = logging.getLogger(__name__)
 
+PRODUTO_NAO_ENCONTRADO = "Produto não encontrado"
 
-def _eh_numero(valor):
+
+def _numero(valor):
     return isinstance(valor, (int, float)) and not isinstance(valor, bool)
 
 
-def validar_produto(dados, validar_nome_e_categoria=True):
-    """Valida o corpo de criação/atualização e devolve os campos normalizados.
+def _validar(dados, regras_de_cadastro):
+    """Validação única de produto.
 
-    A atualização original não checava tamanho do nome nem categoria; para
-    preservar o contrato HTTP, ela passa validar_nome_e_categoria=False.
+    regras_de_cadastro=True aplica também as regras que só a criação aplicava
+    (tamanho do nome e categoria), preservando o contrato do PUT.
     """
-    if not isinstance(dados, dict) or not dados:
+    if not dados or not isinstance(dados, dict):
         raise ValidationError("Dados inválidos")
-    for campo, mensagem in (
-        ("nome", "Nome é obrigatório"),
-        ("preco", "Preço é obrigatório"),
-        ("estoque", "Estoque é obrigatório"),
-    ):
-        if campo not in dados:
-            raise ValidationError(mensagem)
+    if "nome" not in dados:
+        raise ValidationError("Nome é obrigatório")
+    if "preco" not in dados:
+        raise ValidationError("Preço é obrigatório")
+    if "estoque" not in dados:
+        raise ValidationError("Estoque é obrigatório")
 
     nome = dados["nome"]
     descricao = dados.get("descricao", "")
@@ -36,43 +37,26 @@ def validar_produto(dados, validar_nome_e_categoria=True):
 
     if not isinstance(nome, str):
         raise ValidationError("Nome deve ser texto")
-    if not isinstance(descricao, str):
-        raise ValidationError("Descrição deve ser texto")
-    if not _eh_numero(preco):
+    if not isinstance(descricao, str) or not isinstance(categoria, str):
+        raise ValidationError("Descrição e categoria devem ser texto")
+    if not _numero(preco):
         raise ValidationError("Preço deve ser numérico")
-    if not _eh_numero(estoque):
+    if not _numero(estoque):
         raise ValidationError("Estoque deve ser numérico")
     if preco < 0:
         raise ValidationError("Preço não pode ser negativo")
     if estoque < 0:
         raise ValidationError("Estoque não pode ser negativo")
-    if validar_nome_e_categoria:
-        if len(nome) < produto_model.NOME_MIN_CARACTERES:
+
+    if regras_de_cadastro:
+        if len(nome) < produto_model.NOME_MIN:
             raise ValidationError("Nome muito curto")
-        if len(nome) > produto_model.NOME_MAX_CARACTERES:
+        if len(nome) > produto_model.NOME_MAX:
             raise ValidationError("Nome muito longo")
         if categoria not in produto_model.CATEGORIAS_VALIDAS:
             raise ValidationError("Categoria inválida. Válidas: " + str(produto_model.CATEGORIAS_VALIDAS))
 
-    return {"nome": nome, "descricao": descricao, "preco": preco, "estoque": estoque, "categoria": categoria}
-
-
-def _filtro_preco(valor, parametro):
-    """Converte o filtro de preço; vazio ou zero não filtra, como na versão original."""
-    if not valor:
-        return None
-    try:
-        preco = float(valor)
-    except ValueError:
-        raise ValidationError(f"Parâmetro {parametro} inválido") from None
-    return preco or None
-
-
-def _exigir_produto(conn, produto_id, com_sucesso=False):
-    produto = produto_model.obter(conn, produto_id)
-    if produto is None:
-        raise NotFoundError("Produto não encontrado", com_sucesso=com_sucesso)
-    return produto
+    return nome, descricao, preco, estoque, categoria
 
 
 def listar():
@@ -82,40 +66,39 @@ def listar():
 
 
 def obter(produto_id):
-    return _exigir_produto(get_db(), produto_id, com_sucesso=True)
-
-
-def buscar(termo, categoria, preco_min, preco_max):
-    return produto_model.buscar(
-        get_db(),
-        termo=termo or None,
-        categoria=categoria or None,
-        preco_min=_filtro_preco(preco_min, "preco_min"),
-        preco_max=_filtro_preco(preco_max, "preco_max"),
-    )
+    produto = produto_model.obter(get_db(), produto_id)
+    if produto is None:
+        raise NotFoundError(PRODUTO_NAO_ENCONTRADO, sucesso=False)
+    return produto
 
 
 def criar(dados):
-    produto = validar_produto(dados)
-    conn = get_db()
-    with conn:
-        produto_id = produto_model.criar(conn, **produto)
+    campos = _validar(dados, regras_de_cadastro=True)
+    produto_id = produto_model.criar(get_db(), *campos)
     logger.info("Produto criado: id=%s", produto_id)
     return produto_id
 
 
 def atualizar(produto_id, dados):
-    conn = get_db()
-    _exigir_produto(conn, produto_id)
-    produto = validar_produto(dados, validar_nome_e_categoria=False)
-    with conn:
-        produto_model.atualizar(conn, produto_id, **produto)
-    logger.info("Produto atualizado: id=%s", produto_id)
+    conexao = get_db()
+    if produto_model.obter(conexao, produto_id) is None:
+        raise NotFoundError(PRODUTO_NAO_ENCONTRADO)
+    campos = _validar(dados, regras_de_cadastro=False)
+    produto_model.atualizar(conexao, produto_id, *campos)
 
 
-def deletar(produto_id):
-    conn = get_db()
-    _exigir_produto(conn, produto_id)
-    with conn:
-        produto_model.desativar(conn, produto_id)
-    logger.info("Produto deletado: id=%s", produto_id)
+def excluir(produto_id):
+    conexao = get_db()
+    if produto_model.obter(conexao, produto_id) is None:
+        raise NotFoundError(PRODUTO_NAO_ENCONTRADO)
+    produto_model.excluir(conexao, produto_id)
+    logger.info("Produto excluído: id=%s", produto_id)
+
+
+def buscar(termo, categoria, preco_min, preco_max):
+    try:
+        preco_min = float(preco_min) if preco_min else preco_min
+        preco_max = float(preco_max) if preco_max else preco_max
+    except ValueError:
+        raise ValidationError("Filtro de preço inválido")
+    return produto_model.buscar(get_db(), termo, categoria, preco_min, preco_max)

@@ -1,45 +1,37 @@
+// Exceções de domínio e handler central. O projeto responde erros em texto puro,
+// então o handler mantém esse formato (res.status(n).send(mensagem)).
 class AppError extends Error {
     constructor(message, status) {
         super(message);
-        this.name = new.target.name;
         this.status = status;
     }
 }
+class ValidationError extends AppError { constructor(m) { super(m, 400); } }
+class UnauthorizedError extends AppError { constructor(m) { super(m, 401); } }
+class ForbiddenError extends AppError { constructor(m) { super(m, 403); } }
+class NotFoundError extends AppError { constructor(m) { super(m, 404); } }
+class DatabaseError extends AppError { constructor(m) { super(m, 500); } }
 
-class ValidationError extends AppError {
-    constructor(message) {
-        super(message, 400);
-    }
-}
+const asyncHandler = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-class NotFoundError extends AppError {
-    constructor(message) {
-        super(message, 404);
-    }
-}
-
-// Express 4 não encaminha ao handler erros de funções async; este wrapper faz isso.
-const asyncHandler = (handler) => (req, res, next) =>
-    Promise.resolve(handler(req, res, next)).catch(next);
-
-function notFoundHandler(req, res) {
-    res.status(404).send('Rota não encontrada');
-}
-
-// As respostas de erro são texto simples, como na API original (o contrato HTTP não muda).
-// O Express reconhece o handler de erro pelos quatro parâmetros, mesmo sem usar `next`.
+// eslint-disable-next-line no-unused-vars
 function errorHandler(err, req, res, next) {
     if (err instanceof AppError) {
+        if (err.status >= 500) console.error(`Erro de infraestrutura: ${err.cause ? err.cause.message : err.message}`);
         return res.status(err.status).send(err.message);
     }
-    if (err.type === 'entity.parse.failed') {
-        return res.status(400).send('JSON inválido');
-    }
-    if (err.expose && err.status >= 400 && err.status < 500) {
-        return res.status(err.status).send(err.message);
-    }
-    console.error('Erro inesperado:', err.message);
+    if (err.type === 'entity.parse.failed') return res.status(400).send('Bad Request');
+    console.error(`Erro inesperado: ${err.message}`);
     return res.status(500).send('Erro interno do servidor');
 }
 
-module.exports = { AppError, ValidationError, NotFoundError, asyncHandler, notFoundHandler, errorHandler };
+module.exports = {
+    AppError,
+    ValidationError,
+    UnauthorizedError,
+    ForbiddenError,
+    NotFoundError,
+    DatabaseError,
+    asyncHandler,
+    errorHandler,
+};

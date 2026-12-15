@@ -1,5 +1,9 @@
 {"ep": "POST /api/checkout ok", "shape": {"enrollment_id": "int", "msg": "str"}, "status": 200}
 {"ep": "POST /api/checkout recusado", "shape": "str", "status": 400}
 {"ep": "POST /api/checkout invalid", "shape": "str", "status": 400}
+{"ep": "POST /api/checkout conta existente, senha certa", "shape": {"enrollment_id": "int", "msg": "str"}, "status": 200}
+{"ep": "POST /api/checkout conta existente, senha errada", "shape": "str", "status": 401}
+{"ep": "GET /api/admin/financial-report sem credencial", "shape": "str", "status": 401}
 {"ep": "GET /api/admin/financial-report", "shape": [{"course": "str", "revenue": "int", "students": [{"paid": "int", "student": "str"}]}], "status": 200}
+{"ep": "DELETE /api/users/999 sem credencial", "shape": "str", "status": 401}
 {"ep": "DELETE /api/users/1", "shape": "str", "status": 200}

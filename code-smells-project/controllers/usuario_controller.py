@@ -1,6 +1,8 @@
 """Casos de uso de usuários e login."""
 import logging
 
+from werkzeug.security import check_password_hash, generate_password_hash
+
 from errors.handlers import NotFoundError, UnauthorizedError, ValidationError
 from models import usuario_model
 from models.database import get_db
@@ -8,8 +10,9 @@ from models.database import get_db
 logger = logging.getLogger(__name__)
 
 
-def _texto_preenchido(valor):
-    return isinstance(valor, str) and bool(valor)
+def _texto(dados, campo):
+    valor = dados.get(campo, "")
+    return valor if isinstance(valor, str) else None
 
 
 def listar():
@@ -24,32 +27,25 @@ def obter(usuario_id):
 
 
 def criar(dados):
-    if not isinstance(dados, dict) or not dados:
+    if not dados or not isinstance(dados, dict):
         raise ValidationError("Dados inválidos")
-    nome = dados.get("nome", "")
-    email = dados.get("email", "")
-    senha = dados.get("senha", "")
-    if not all(_texto_preenchido(valor) for valor in (nome, email, senha)):
+    nome, email, senha = _texto(dados, "nome"), _texto(dados, "email"), _texto(dados, "senha")
+    if not nome or not email or not senha:
         raise ValidationError("Nome, email e senha são obrigatórios")
-
-    conn = get_db()
-    with conn:
-        usuario_id = usuario_model.criar(conn, nome, email, senha)
+    usuario_id = usuario_model.criar(get_db(), nome, email, generate_password_hash(senha))
     logger.info("Usuário criado: id=%s", usuario_id)
     return usuario_id
 
 
 def login(dados):
     if not isinstance(dados, dict):
-        raise ValidationError("Dados inválidos")
-    email = dados.get("email", "")
-    senha = dados.get("senha", "")
-    if not _texto_preenchido(email) or not _texto_preenchido(senha):
         raise ValidationError("Email e senha são obrigatórios")
-
-    usuario = usuario_model.autenticar(get_db(), email, senha)
-    if usuario is None:
-        logger.info("Login falhou")
-        raise UnauthorizedError("Email ou senha inválidos", com_sucesso=True)
-    logger.info("Login bem-sucedido: usuario_id=%s", usuario["id"])
-    return usuario
+    email, senha = _texto(dados, "email"), _texto(dados, "senha")
+    if not email or not senha:
+        raise ValidationError("Email e senha são obrigatórios")
+    for usuario, senha_hash in usuario_model.obter_por_email_com_hash(get_db(), email):
+        if senha_hash and check_password_hash(senha_hash, senha):
+            logger.info("Login bem-sucedido: usuario_id=%s", usuario["id"])
+            return usuario
+    logger.info("Falha de login")
+    raise UnauthorizedError("Email ou senha inválidos", sucesso=False)

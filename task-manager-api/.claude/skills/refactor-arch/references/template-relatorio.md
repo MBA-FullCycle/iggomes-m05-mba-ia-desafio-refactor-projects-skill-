@@ -80,19 +80,21 @@ FASE 3: REFATORAÇÃO CONCLUÍDA
   <✓ | ✗> Aplicação inicia sem erros (<comando usado>, porta <p>)
   <✓ | ✗> Endpoints originais: <aprovados>/<total> coerentes com a linha de base
   <✓ | ✗> Nenhum segredo literal no código
+  <✓ | ✗> Achados CRITICAL corrigidos: <corrigidos>/<total>
+  <✓ | ✗> Rotas protegidas: <n> recusam sem credencial e respondem como a linha de base com credencial
   <se houver falha: endpoint ou erro envolvido e o que foi tentado>
 
 ## Mudanças de contrato declaradas
 | Endpoint | O que mudou | Achado |
 |---|---|---|
-| <MÉTODO /caminho> | <campo removido / passa a responder 403 / ...> | F-xx |
+| <MÉTODO /caminho> | <campo removido / passa a responder 403 / exige `Authorization: Bearer` (401 sem credencial) / ...> | F-xx |
 <ou "Nenhuma">
 
 ## Situação dos achados
 | Achado | Severidade | Situação | Como |
 |---|---|---|---|
 | F-01 <nome> | CRITICAL | Corrigido | PT-xx: <resumo da mudança> |
-| F-07 <nome> | CRITICAL | Não corrigido | <motivo, ex.: requer autenticação, fora do escopo> |
+| F-10 <nome> | MEDIUM | Não corrigido | <motivo, ex.: paginação mudaria o contrato> |
 
 ## Configuração
 | Variável de ambiente | Uso | Padrão |
@@ -105,6 +107,6 @@ FASE 3: REFATORAÇÃO CONCLUÍDA
 ### Regras do resumo da Fase 3
 
 1. Todos os achados do relatório aparecem em "Situação dos achados", sem exceção.
-2. "Corrigido" só vale quando o código mudou e a validação passou. "Não corrigido" sempre traz o motivo.
+2. "Corrigido" só vale quando o código mudou e a validação passou. "Não corrigido" sempre traz o motivo e **nunca** se aplica a um achado CRITICAL.
 3. A linha de endpoints mostra o número real medido pela validação. Nunca escreva ✓ sem ter executado.
 4. Se a validação falhar depois das tentativas de correção, o título continua "FASE 3: REFATORAÇÃO CONCLUÍDA", mas a seção "Validação" mostra ✗ e o motivo. Não declare sucesso.

@@ -1,8 +1,12 @@
+{"ep": "POST /login admin", "shape": {"message": "str", "token": "str", "user": {"active": "bool", "created_at": "str", "email": "str", "id": "int", "name": "str", "role": "str"}}, "status": 200}
 {"ep": "GET /", "shape": {"message": "str", "version": "str"}, "status": 200}
 {"ep": "GET /health", "shape": {"status": "str", "timestamp": "str"}, "status": 200}
 {"ep": "GET /users", "shape": [{"active": "bool", "created_at": "str", "email": "str", "id": "int", "name": "str", "role": "str", "task_count": "int"}], "status": 200}
 {"ep": "GET /users/1", "shape": {"active": "bool", "created_at": "str", "email": "str", "id": "int", "name": "str", "role": "str", "tasks": [{"category_id": "int", "created_at": "str", "description": "str", "due_date": "str", "id": "int", "priority": "int", "status": "str", "tags": [], "title": "str", "updated_at": "str", "user_id": "int"}]}, "status": 200}
 {"ep": "POST /users", "shape": {"active": "bool", "created_at": "str", "email": "str", "id": "int", "name": "str", "role": "str"}, "status": 201}
+{"ep": "POST /users role admin", "shape": {"error": "str"}, "status": 403}
+{"ep": "PUT /users/1 sem credencial", "shape": {"error": "str"}, "status": 401}
+{"ep": "PUT /users/1 token forjado", "shape": {"error": "str"}, "status": 401}
 {"ep": "PUT /users/1", "shape": {"active": "bool", "created_at": "str", "email": "str", "id": "int", "name": "str", "role": "str"}, "status": 200}
 {"ep": "GET /users/1/tasks", "shape": [{"created_at": "str", "description": "str", "due_date": "str", "id": "int", "overdue": "bool", "priority": "int", "status": "str", "title": "str"}], "status": 200}
 {"ep": "POST /login", "shape": {"message": "str", "token": "str", "user": {"active": "bool", "created_at": "str", "email": "str", "id": "int", "name": "str", "role": "str"}}, "status": 200}
@@ -21,4 +25,5 @@
 {"ep": "GET /tasks/9999", "shape": {"error": "str"}, "status": 404}
 {"ep": "DELETE /tasks/2", "shape": {"message": "str"}, "status": 200}
 {"ep": "DELETE /categories/2", "shape": {"message": "str"}, "status": 200}
+{"ep": "DELETE /users/3 sem credencial", "shape": {"error": "str"}, "status": 401}
 {"ep": "DELETE /users/2", "shape": {"message": "str"}, "status": 200}
